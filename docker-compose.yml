@@ -1,0 +1,14 @@
+services:
+  candle:
+    build: .
+    container_name: candle
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      # Your database. Back this folder up and you've backed up everything.
+      - ./data:/data
+    environment:
+      # Optional. If unset, Candle generates a signing key and stores it in the
+      # database. Setting it (and later changing it) signs both of you out.
+      - SESSION_SECRET=${SESSION_SECRET:-}
