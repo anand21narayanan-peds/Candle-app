@@ -86,13 +86,6 @@ export function todosIn(list: string): Todo[] {
     .all(list) as Todo[];
 }
 
-export function openTodoCount(): number {
-  const row = db()
-    .prepare("SELECT COUNT(*) AS n FROM todos WHERE done_at IS NULL")
-    .get() as { n: number };
-  return row.n;
-}
-
 /* ------------------------------ date ideas ------------------------------ */
 
 export function dateIdeas(): DateIdea[] {

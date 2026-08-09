@@ -1,20 +1,24 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
-import { sendNoteAction } from "@/lib/actions";
+import { addTodoAction, sendNoteAction, toggleTodoAction } from "@/lib/actions";
 import { dayIn, daysBetween, formatDay, nextAnniversary, timeAgo } from "@/lib/date";
 import { moodMeta } from "@/lib/moods";
 import { questionFor } from "@/lib/questions";
 import {
   answersOn,
   moodOn,
-  openTodoCount,
   recentNotes,
   sharedStreak,
+  todosIn,
   unreadNotesFor,
   upcomingCountdowns,
 } from "@/lib/queries";
 import { Card, CardTitle, Empty, Stat } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
+
+/** How much of each list the home page shows before sending you to its page. */
+const NOTES_SHOWN = 3;
+const TODOS_SHOWN = 5;
 
 function greeting(timezone: string): string {
   const hour = Number(
@@ -43,9 +47,10 @@ export default async function HomePage() {
   const theirMood = moodMeta(theirMoodRow?.mood);
 
   const unread = unreadNotesFor(me.id);
-  const latestNote = recentNotes(1)[0] ?? null;
+  const notes = recentNotes(NOTES_SHOWN);
   const streak = sharedStreak(today);
-  const openTodos = openTodoCount();
+
+  const openTodos = todosIn("home").filter((t) => !t.done_at);
 
   const upcoming = upcomingCountdowns(today).slice(0, 3);
   const anniversaryIn = settings.anniversary
@@ -66,20 +71,96 @@ export default async function HomePage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        <Stat
-          value={daysTogether !== null ? daysTogether.toLocaleString() : "—"}
-          label="days together"
-        />
-        <Stat value={streak} label="day streak" hint="both answered" />
-        <Stat
-          value={anniversaryIn !== null ? anniversaryIn : "—"}
-          label="days to"
-          hint="anniversary"
-        />
-      </div>
+      {/* The reason the app exists — first thing on the page, always. */}
+      <Card className="border-rose/30">
+        <CardTitle emoji="💌" href="/notes" action={unread > 0 ? `${unread} new` : "All notes"}>
+          Leave {partner.name} a note
+        </CardTitle>
 
-      {/* Today's question */}
+        <form action={sendNoteAction} className="flex flex-col gap-2 sm:flex-row">
+          <input
+            name="body"
+            className="field"
+            placeholder="Thinking of you…"
+            maxLength={4000}
+            required
+          />
+          <SubmitButton pendingLabel="Sending…">Send</SubmitButton>
+        </form>
+
+        {notes.length > 0 && (
+          <ul className="mt-3 space-y-2">
+            {notes.map((note) => {
+              const mine = note.author_id === me.id;
+              return (
+                <li
+                  key={note.id}
+                  className="rounded-xl border border-line bg-black/20 px-3 py-2 text-sm"
+                >
+                  <span className="text-xs text-faint">
+                    {mine ? "You" : partner.name} · {timeAgo(note.created_at)}
+                  </span>
+                  {!mine && !note.read_at && (
+                    <span className="ml-1.5 rounded-full bg-rose px-1.5 text-[0.65rem] font-bold text-bg">
+                      new
+                    </span>
+                  )}
+                  <p className="mt-0.5 line-clamp-2">{note.body}</p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      {/* Second: the list you both actually run the house from. */}
+      <Card>
+        <CardTitle emoji="✅" href="/lists" action="All lists">
+          Together to-do
+        </CardTitle>
+
+        {openTodos.length === 0 ? (
+          <Empty>Nothing on the list. Enjoy it.</Empty>
+        ) : (
+          <ul className="mb-3 space-y-1">
+            {openTodos.slice(0, TODOS_SHOWN).map((todo) => (
+              <li key={todo.id}>
+                <form
+                  action={toggleTodoAction}
+                  className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-white/[0.03]"
+                >
+                  <input type="hidden" name="id" value={todo.id} />
+                  <button
+                    type="submit"
+                    aria-label={`Complete ${todo.title}`}
+                    className="h-5 w-5 shrink-0 rounded-md border border-line hover:border-flame"
+                  />
+                  <span className="text-sm">{todo.title}</span>
+                </form>
+              </li>
+            ))}
+            {openTodos.length > TODOS_SHOWN && (
+              <li className="px-1 pt-1 text-xs text-faint">
+                and {openTodos.length - TODOS_SHOWN} more…
+              </li>
+            )}
+          </ul>
+        )}
+
+        <form action={addTodoAction} className="flex gap-2">
+          <input type="hidden" name="list" value="home" />
+          <input
+            name="title"
+            className="field"
+            placeholder="Add something…"
+            maxLength={200}
+            required
+          />
+          <SubmitButton pendingLabel="…">Add</SubmitButton>
+        </form>
+      </Card>
+
+      {/* Everything else. */}
       <Card>
         <CardTitle emoji="💬" href="/question" action={myAnswer ? "See both" : "Answer"}>
           Today&apos;s question
@@ -102,7 +183,6 @@ export default async function HomePage() {
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {/* Moods */}
         <Card>
           <CardTitle emoji="🌤️" href="/mood" action={myMood ? "Change" : "Check in"}>
             How you two are
@@ -131,69 +211,44 @@ export default async function HomePage() {
           )}
         </Card>
 
-        {/* Lists + countdowns */}
         <Card>
-          <CardTitle emoji="✅" href="/lists" action="Open lists">
-            Together to-do
+          <CardTitle emoji="⏳" href="/settings" action="Edit">
+            Counting down
           </CardTitle>
-          <p className="text-sm text-muted">
-            {openTodos === 0
-              ? "Nothing on the list. Enjoy it."
-              : `${openTodos} thing${openTodos === 1 ? "" : "s"} still open.`}
-          </p>
-
-          <div className="mt-4">
-            <CardTitle emoji="⏳" href="/settings" action="Edit">
-              Counting down
-            </CardTitle>
-            {upcoming.length === 0 ? (
-              <p className="text-sm text-faint">Nothing on the horizon yet.</p>
-            ) : (
-              <ul className="space-y-1.5 text-sm">
-                {upcoming.map((c) => {
-                  const away = daysBetween(today, c.day);
-                  return (
-                    <li key={c.id} className="flex items-baseline justify-between gap-2">
-                      <span className="truncate">
-                        <span aria-hidden="true">{c.emoji}</span> {c.title}
-                      </span>
-                      <span className="shrink-0 text-flame">
-                        {away === 0 ? "today!" : `${away}d`}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+          {upcoming.length === 0 ? (
+            <p className="text-sm text-faint">Nothing on the horizon yet.</p>
+          ) : (
+            <ul className="space-y-1.5 text-sm">
+              {upcoming.map((c) => {
+                const away = daysBetween(today, c.day);
+                return (
+                  <li key={c.id} className="flex items-baseline justify-between gap-2">
+                    <span className="truncate">
+                      <span aria-hidden="true">{c.emoji}</span> {c.title}
+                    </span>
+                    <span className="shrink-0 text-flame">
+                      {away === 0 ? "today!" : `${away}d`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Card>
       </div>
 
-      {/* Quick note */}
-      <Card>
-        <CardTitle emoji="💌" href="/notes" action={unread > 0 ? `${unread} new` : "Open"}>
-          Leave {partner.name} a note
-        </CardTitle>
-        {latestNote && (
-          <div className="mb-3 rounded-xl border border-line bg-black/20 px-3 py-2 text-sm">
-            <span className="text-faint">
-              {latestNote.author_id === me.id ? "You" : partner.name} ·{" "}
-              {timeAgo(latestNote.created_at)}
-            </span>
-            <p className="mt-1 line-clamp-2">{latestNote.body}</p>
-          </div>
-        )}
-        <form action={sendNoteAction} className="flex flex-col gap-2 sm:flex-row">
-          <input
-            name="body"
-            className="field"
-            placeholder="Thinking of you…"
-            maxLength={4000}
-            required
-          />
-          <SubmitButton pendingLabel="Sending…">Send</SubmitButton>
-        </form>
-      </Card>
+      <div className="grid grid-cols-3 gap-3">
+        <Stat
+          value={daysTogether !== null ? daysTogether.toLocaleString() : "—"}
+          label="days together"
+        />
+        <Stat value={streak} label="day streak" hint="both answered" />
+        <Stat
+          value={anniversaryIn !== null ? anniversaryIn : "—"}
+          label="days to"
+          hint="anniversary"
+        />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
