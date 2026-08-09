@@ -80,10 +80,27 @@ cat > "$PLIST" <<PLIST
 PLIST
 
 echo "→ Starting the service"
-launchctl bootout "gui/$UID/$LABEL" 2>/dev/null || true
-launchctl bootstrap "gui/$UID" "$PLIST"
-launchctl enable "gui/$UID/$LABEL"
-launchctl kickstart -k "gui/$UID/$LABEL"
+
+# `bootout` returns before the old instance is actually gone, so bootstrapping
+# straight after it races the teardown and fails with "Input/output error".
+# Wait for the label to disappear before claiming it again.
+if launchctl print "gui/$UID/$LABEL" >/dev/null 2>&1; then
+  launchctl bootout "gui/$UID/$LABEL" 2>/dev/null || true
+  for _ in $(seq 1 20); do
+    launchctl print "gui/$UID/$LABEL" >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+fi
+
+for attempt in 1 2 3; do
+  if launchctl bootstrap "gui/$UID" "$PLIST" 2>/dev/null; then break; fi
+  [[ $attempt -lt 3 ]] && sleep 2
+done
+
+# Whether we just bootstrapped it or it was still loaded from last time, this
+# is what actually restarts it on the new build.
+launchctl enable "gui/$UID/$LABEL" 2>/dev/null || true
+launchctl kickstart -k "gui/$UID/$LABEL" 2>/dev/null || true
 
 # Give Next a moment to bind the port before we check on it.
 for _ in 1 2 3 4 5 6 7 8 9 10; do
