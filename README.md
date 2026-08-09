@@ -52,6 +52,35 @@ docker compose up -d --build     # http://localhost:3000
 The database is mounted at `./data` on the host, so `docker compose down` and
 image rebuilds never touch your data.
 
+### Always on, on a Mac
+
+`npm run dev` only lasts as long as the Terminal window. To have Candle simply
+be there — starting with the Mac, restarting itself if it crashes, no window to
+leave open — install it as a launchd agent:
+
+```bash
+./scripts/install-service.sh          # or: PORT=3001 ./scripts/install-service.sh
+```
+
+That builds the production version, writes
+`~/Library/LaunchAgents/com.candle.app.plist`, and starts it. Re-run the same
+script after a `git pull` to rebuild and restart; run
+`./scripts/uninstall-service.sh` to stop and remove it (your database is never
+touched).
+
+```bash
+tail -f ~/Library/Logs/candle.log     # what it's doing
+launchctl kickstart -k gui/$UID/com.candle.app   # force a restart
+```
+
+Two things the Mac itself needs:
+
+- **Don't let it sleep.** System Settings → Energy Saver → turn on *Prevent
+  automatic sleeping when the display is off*.
+- **Log in automatically.** A launchd *agent* starts when you log in, so after a
+  reboot that stops at the login screen, Candle waits too. System Settings →
+  Users & Groups → Automatic login.
+
 ## Getting to it from both phones
 
 Candle is a normal web app, so anything that puts it on your network works.
