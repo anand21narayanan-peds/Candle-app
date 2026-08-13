@@ -326,6 +326,60 @@ export async function deleteMemoryAction(form: FormData): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
+/* Habits                                                              */
+/* ------------------------------------------------------------------ */
+
+export async function addHabitAction(form: FormData): Promise<void> {
+  const { me } = await requireSession();
+  const name = text(form, "name", 80);
+  if (!name) return;
+
+  db()
+    .prepare(
+      `INSERT INTO habits (user_id, name, emoji, start_day, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(me.id, name, text(form, "emoji", 8) || "🎯", await today(), now());
+  refresh("/", "/habits");
+}
+
+/** Ticks or un-ticks one day. Defaults to today, but past days can be fixed up. */
+export async function toggleHabitAction(form: FormData): Promise<void> {
+  const { me } = await requireSession();
+  const habitId = id(form, "habitId");
+
+  // You can only tick your own habits.
+  const owned = db()
+    .prepare("SELECT id FROM habits WHERE id = ? AND user_id = ?")
+    .get(habitId, me.id);
+  if (!owned) return;
+
+  const day = text(form, "day", 10);
+  const target = isValidDay(day) ? day : await today();
+  if (target > (await today())) return; // no ticking the future
+
+  const existing = db()
+    .prepare("SELECT id FROM habit_ticks WHERE habit_id = ? AND day = ?")
+    .get(habitId, target) as { id: number } | undefined;
+
+  if (existing) {
+    db().prepare("DELETE FROM habit_ticks WHERE id = ?").run(existing.id);
+  } else {
+    db()
+      .prepare("INSERT INTO habit_ticks (habit_id, day, created_at) VALUES (?, ?, ?)")
+      .run(habitId, target, now());
+  }
+
+  refresh("/", "/habits");
+}
+
+export async function deleteHabitAction(form: FormData): Promise<void> {
+  const { me } = await requireSession();
+  db().prepare("DELETE FROM habits WHERE id = ? AND user_id = ?").run(id(form), me.id);
+  refresh("/", "/habits");
+}
+
+/* ------------------------------------------------------------------ */
 /* Countdowns & settings                                               */
 /* ------------------------------------------------------------------ */
 

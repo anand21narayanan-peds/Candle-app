@@ -87,6 +87,25 @@ function migrate(db: Database.Database) {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS habits (
+      id          INTEGER PRIMARY KEY,
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name        TEXT NOT NULL,
+      emoji       TEXT NOT NULL DEFAULT '🎯',
+      -- Percentages count from this day, so a habit started mid-month isn't
+      -- punished for the days before it existed.
+      start_day   TEXT NOT NULL,
+      created_at  TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS habit_ticks (
+      id         INTEGER PRIMARY KEY,
+      habit_id   INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+      day        TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE (habit_id, day)
+    );
+
     CREATE TABLE IF NOT EXISTS countdowns (
       id         INTEGER PRIMARY KEY,
       title      TEXT NOT NULL,
@@ -99,6 +118,7 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_notes_time   ON notes (created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_moods_day    ON moods (day);
     CREATE INDEX IF NOT EXISTS idx_memories_day ON memories (day DESC);
+    CREATE INDEX IF NOT EXISTS idx_habit_ticks  ON habit_ticks (habit_id, day);
   `);
 }
 

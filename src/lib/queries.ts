@@ -5,6 +5,7 @@ import type {
   Answer,
   Countdown,
   DateIdea,
+  Habit,
   Memory,
   Mood,
   Note,
@@ -98,6 +99,32 @@ export function dateIdeas(): DateIdea[] {
 
 export function memories(): Memory[] {
   return db().prepare("SELECT * FROM memories ORDER BY day DESC").all() as Memory[];
+}
+
+/* -------------------------------- habits -------------------------------- */
+
+export function habitsOf(userId: number): Habit[] {
+  return db()
+    .prepare("SELECT * FROM habits WHERE user_id = ? ORDER BY created_at")
+    .all(userId) as Habit[];
+}
+
+/**
+ * Every tick since `from`, keyed by habit. One query covers both people and
+ * all three periods — the year window is the widest anything needs.
+ */
+export function ticksSince(from: string): Map<number, Set<string>> {
+  const rows = db()
+    .prepare("SELECT habit_id, day FROM habit_ticks WHERE day >= ?")
+    .all(from) as { habit_id: number; day: string }[];
+
+  const byHabit = new Map<number, Set<string>>();
+  for (const row of rows) {
+    const days = byHabit.get(row.habit_id) ?? new Set<string>();
+    days.add(row.day);
+    byHabit.set(row.habit_id, days);
+  }
+  return byHabit;
 }
 
 /* ------------------------------ countdowns ------------------------------ */

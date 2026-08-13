@@ -9,6 +9,7 @@ const TABS = [
   { href: "/notes", emoji: "💌", label: "Notes" },
   { href: "/mood", emoji: "🌤️", label: "Mood" },
   { href: "/lists", emoji: "✅", label: "Lists" },
+  { href: "/habits", emoji: "🎯", label: "Habits" },
   { href: "/dates", emoji: "🌙", label: "Dates" },
   { href: "/memories", emoji: "📸", label: "Memories" },
   { href: "/settings", emoji: "⚙️", label: "Settings" },

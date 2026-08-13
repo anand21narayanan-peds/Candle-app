@@ -68,6 +68,24 @@ export type Memory = {
   created_at: string;
 };
 
+export type Habit = {
+  id: number;
+  user_id: number;
+  name: string;
+  emoji: string;
+  start_day: string;
+  created_at: string;
+};
+
+/** A habit's hit rate over one period. */
+export type HabitRate = {
+  done: number;
+  /** Days in the period that the habit has actually existed for. */
+  possible: number;
+  /** null when the period hasn't started for this habit yet. */
+  percent: number | null;
+};
+
 export type Countdown = {
   id: number;
   title: string;

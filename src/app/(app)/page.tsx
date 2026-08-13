@@ -1,14 +1,28 @@
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
-import { addTodoAction, sendNoteAction, toggleTodoAction } from "@/lib/actions";
-import { dayIn, daysBetween, formatDay, nextAnniversary, timeAgo } from "@/lib/date";
+import {
+  addTodoAction,
+  sendNoteAction,
+  toggleHabitAction,
+  toggleTodoAction,
+} from "@/lib/actions";
+import {
+  dayIn,
+  daysBetween,
+  formatDay,
+  nextAnniversary,
+  startOfYear,
+  timeAgo,
+} from "@/lib/date";
 import { moodMeta } from "@/lib/moods";
 import { questionFor } from "@/lib/questions";
 import {
   answersOn,
+  habitsOf,
   moodOn,
   recentNotes,
   sharedStreak,
+  ticksSince,
   todosIn,
   unreadNotesFor,
   upcomingCountdowns,
@@ -51,6 +65,9 @@ export default async function HomePage() {
   const streak = sharedStreak(today);
 
   const openTodos = todosIn("home").filter((t) => !t.done_at);
+
+  const myHabits = habitsOf(me.id);
+  const habitTicks = myHabits.length > 0 ? ticksSince(startOfYear(today)) : new Map();
 
   const upcoming = upcomingCountdowns(today).slice(0, 3);
   const anniversaryIn = settings.anniversary
@@ -159,6 +176,47 @@ export default async function HomePage() {
           <SubmitButton pendingLabel="…">Add</SubmitButton>
         </form>
       </Card>
+
+      {/* Third: the other thing that only works if you're asked daily. */}
+      {myHabits.length > 0 && (
+        <Card>
+          <CardTitle emoji="🎯" href="/habits" action="All habits">
+            Today&apos;s habits
+          </CardTitle>
+          <ul className="space-y-1">
+            {myHabits.map((habit) => {
+              const done = (habitTicks.get(habit.id) ?? new Set()).has(today);
+              return (
+                <li key={habit.id}>
+                  <form
+                    action={toggleHabitAction}
+                    className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-white/[0.03]"
+                  >
+                    <input type="hidden" name="habitId" value={habit.id} />
+                    <input type="hidden" name="day" value={today} />
+                    <button
+                      type="submit"
+                      aria-label={
+                        done ? `Undo ${habit.name}` : `Tick ${habit.name} for today`
+                      }
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs ${
+                        done
+                          ? "border-flame bg-flame/25 text-flame"
+                          : "border-line hover:border-flame"
+                      }`}
+                    >
+                      {done ? "✓" : ""}
+                    </button>
+                    <span className={`text-sm ${done ? "text-faint" : ""}`}>
+                      <span aria-hidden="true">{habit.emoji}</span> {habit.name}
+                    </span>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       {/* Everything else. */}
       <Card>
