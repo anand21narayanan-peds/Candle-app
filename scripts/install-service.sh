@@ -102,16 +102,17 @@ done
 launchctl enable "gui/$UID/$LABEL" 2>/dev/null || true
 launchctl kickstart -k "gui/$UID/$LABEL" 2>/dev/null || true
 
-# Give Next a moment to bind the port before we check on it.
+# Give Next a moment to bind the port before we check on it. Failures here are
+# expected while it starts, so they stay quiet — only the verdict below prints.
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/"; then
+  if curl -fs -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then
     break
   fi
   sleep 1
 done
 
 echo
-if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/"; then
+if curl -fs -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then
   echo "🕯️  Candle is live and will come back on its own from now on."
   echo
   echo "   On this Mac:   http://localhost:$PORT"
