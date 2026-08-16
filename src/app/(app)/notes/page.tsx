@@ -1,15 +1,19 @@
 import { requireSession } from "@/lib/auth";
 import { deleteNoteAction, sendNoteAction } from "@/lib/actions";
 import { timeAgo } from "@/lib/date";
-import { recentNotes, unreadNotesFor } from "@/lib/queries";
+import { photosFor, recentNotes, unreadNotesFor } from "@/lib/queries";
 import { Card, Empty, PageTitle } from "@/components/ui";
 import { MarkRead } from "@/components/MarkRead";
 import { SubmitButton } from "@/components/SubmitButton";
+import { PhotoGrid } from "@/components/PhotoGrid";
+import { PhotoPicker } from "@/components/PhotoPicker";
+import { MAX_PHOTOS_PER_NOTE } from "@/lib/photos";
 
 export default async function NotesPage() {
   const { me, partner } = await requireSession();
   const notes = recentNotes(200);
   const unread = unreadNotesFor(me.id);
+  const photos = photosFor(notes.map((note) => note.id));
 
   return (
     <div className="space-y-4">
@@ -24,12 +28,12 @@ export default async function NotesPage() {
           <textarea
             name="body"
             rows={3}
-            required
             maxLength={4000}
             placeholder={`Something for ${partner.name}…`}
             className="field resize-y"
           />
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PhotoPicker max={MAX_PHOTOS_PER_NOTE} />
             <SubmitButton pendingLabel="Sending…">Send note 💌</SubmitButton>
           </div>
         </form>
@@ -66,7 +70,13 @@ export default async function NotesPage() {
                       </span>
                     )}
                   </div>
-                  <p className="leading-relaxed whitespace-pre-wrap">{note.body}</p>
+                  {note.body && (
+                    <p className="leading-relaxed whitespace-pre-wrap">{note.body}</p>
+                  )}
+                  <PhotoGrid
+                    photos={photos.get(note.id) ?? []}
+                    alt={`Photo from ${author.name}`}
+                  />
                   {isMine && (
                     <form action={deleteNoteAction} className="mt-1 text-right">
                       <input type="hidden" name="id" value={note.id} />

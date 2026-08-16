@@ -29,6 +29,15 @@ export type Note = {
   read_at: string | null;
 };
 
+export type Photo = {
+  id: number;
+  note_id: number;
+  file: string;
+  mime: string;
+  bytes: number;
+  created_at: string;
+};
+
 export type Mood = {
   id: number;
   user_id: number;

@@ -20,6 +20,7 @@ import {
   answersOn,
   habitsOf,
   moodOn,
+  photosFor,
   recentNotes,
   sharedStreak,
   ticksSince,
@@ -29,6 +30,9 @@ import {
 } from "@/lib/queries";
 import { Card, CardTitle, Empty, Stat } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
+import { PhotoGrid } from "@/components/PhotoGrid";
+import { PhotoPicker } from "@/components/PhotoPicker";
+import { MAX_PHOTOS_PER_NOTE } from "@/lib/photos";
 
 /** How much of each list the home page shows before sending you to its page. */
 const NOTES_SHOWN = 3;
@@ -62,6 +66,7 @@ export default async function HomePage() {
 
   const unread = unreadNotesFor(me.id);
   const notes = recentNotes(NOTES_SHOWN);
+  const notePhotos = photosFor(notes.map((note) => note.id));
   const streak = sharedStreak(today);
 
   const openTodos = todosIn("home").filter((t) => !t.done_at);
@@ -94,15 +99,17 @@ export default async function HomePage() {
           Leave {partner.name} a note
         </CardTitle>
 
-        <form action={sendNoteAction} className="flex flex-col gap-2 sm:flex-row">
+        <form action={sendNoteAction} className="space-y-2">
           <input
             name="body"
             className="field"
             placeholder="Thinking of you…"
             maxLength={4000}
-            required
           />
-          <SubmitButton pendingLabel="Sending…">Send</SubmitButton>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PhotoPicker max={MAX_PHOTOS_PER_NOTE} />
+            <SubmitButton pendingLabel="Sending…">Send</SubmitButton>
+          </div>
         </form>
 
         {notes.length > 0 && (
@@ -122,7 +129,11 @@ export default async function HomePage() {
                       new
                     </span>
                   )}
-                  <p className="mt-0.5 line-clamp-2">{note.body}</p>
+                  {note.body && <p className="mt-0.5 line-clamp-2">{note.body}</p>}
+                  <PhotoGrid
+                    photos={notePhotos.get(note.id) ?? []}
+                    alt={mine ? "Photo you sent" : `Photo from ${partner.name}`}
+                  />
                 </li>
               );
             })}

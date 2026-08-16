@@ -13,7 +13,8 @@ timeline of the days worth keeping.
 | | |
 |---|---|
 | **Daily question** | One question a day, the same for both of you. You only get to read their answer once you've written yours — no peeking, no copying. Past days stay in an archive, and answering on consecutive days builds a shared streak. |
-| **Love notes** | A little thread for the things you'd otherwise forget to say. Unread notes show a badge until the other person opens them. |
+| **Love notes** | A little thread for the things you'd otherwise forget to say, with photos if you want them. Unread notes show a badge until the other person opens them. |
+| **Habits** | Add a routine, tick it daily, and see what share of days you actually managed — this week, this month, this year. Days before you started and days that haven't happened yet are excluded, and you can backfill a day you forgot. |
 | **Mood check-in** | One tap plus an optional line. Each of you sees the other's day at a glance, with a 30-day colour grid so patterns are visible. |
 | **Shared lists** | A to-do list and a grocery list, both live for both of you. It records who ticked what off. |
 | **Date jar** | Every idea either of you ever had, in one place. Out of inspiration? Pull one at random. |
@@ -111,13 +112,15 @@ Both variables are optional — see `.env.example`.
 
 ## Backups
 
-There's exactly one thing to back up:
+There's exactly one folder to back up:
 
 ```bash
-cp data/candle.db ~/backups/candle-$(date +%F).db
+cp -R data ~/backups/candle-$(date +%F)
 ```
 
-That file is the entire app: every answer, note, mood, list and memory.
+`data/candle.db` holds every answer, note, mood, list, habit and memory;
+`data/photos/` holds the pictures attached to notes. Photos live beside the
+database rather than inside it so the database stays small and fast.
 
 ## Making it yours
 

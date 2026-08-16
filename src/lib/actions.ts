@@ -18,6 +18,11 @@ import {
 } from "./auth";
 import { db } from "./db";
 import { dayIn, isValidDay } from "./date";
+import {
+  MAX_PHOTOS_PER_NOTE,
+  deletePhotoFiles,
+  storePhoto,
+} from "./photos";
 import { questionFor } from "./questions";
 import type { ActionResult } from "./types";
 
@@ -173,11 +178,34 @@ export async function saveAnswerAction(form: FormData): Promise<void> {
 export async function sendNoteAction(form: FormData): Promise<void> {
   const { me } = await requireSession();
   const body = text(form, "body", 4000);
-  if (!body) return;
 
-  db()
-    .prepare("INSERT INTO notes (author_id, body, created_at) VALUES (?, ?, ?)")
-    .run(me.id, body, now());
+  const uploads = form
+    .getAll("photos")
+    .filter((entry): entry is File => entry instanceof File && entry.size > 0)
+    .slice(0, MAX_PHOTOS_PER_NOTE);
+
+  // A note needs words or pictures — an empty one is just a mis-click.
+  if (!body && uploads.length === 0) return;
+
+  const stored = (await Promise.all(uploads.map(storePhoto))).filter(
+    (photo) => photo !== null,
+  );
+
+  const conn = db();
+  conn.transaction(() => {
+    const noteId = conn
+      .prepare("INSERT INTO notes (author_id, body, created_at) VALUES (?, ?, ?)")
+      .run(me.id, body, now()).lastInsertRowid;
+
+    const insert = conn.prepare(
+      `INSERT INTO photos (note_id, file, mime, bytes, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+    for (const photo of stored) {
+      insert.run(noteId, photo.file, photo.mime, photo.bytes, now());
+    }
+  })();
+
   refresh("/", "/notes");
 }
 
@@ -191,7 +219,24 @@ export async function markNotesReadAction(): Promise<void> {
 
 export async function deleteNoteAction(form: FormData): Promise<void> {
   const { me } = await requireSession();
-  db().prepare("DELETE FROM notes WHERE id = ? AND author_id = ?").run(id(form), me.id);
+  const noteId = id(form);
+
+  const conn = db();
+  const note = conn
+    .prepare("SELECT id FROM notes WHERE id = ? AND author_id = ?")
+    .get(noteId, me.id);
+  if (!note) return;
+
+  // Read the filenames before the cascade removes the rows.
+  const files = (
+    conn.prepare("SELECT file FROM photos WHERE note_id = ?").all(noteId) as {
+      file: string;
+    }[]
+  ).map((row) => row.file);
+
+  conn.prepare("DELETE FROM notes WHERE id = ?").run(noteId);
+  await deletePhotoFiles(files);
+
   refresh("/", "/notes");
 }
 

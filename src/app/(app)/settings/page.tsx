@@ -108,9 +108,10 @@ export default async function SettingsPage() {
       <Card>
         <CardTitle emoji="🗄️">Your data</CardTitle>
         <p className="text-sm text-muted">
-          Everything lives in one SQLite file on the machine running Candle —{" "}
-          <code className="text-flame">data/candle.db</code>. Nothing is sent anywhere
-          else. Copy that file and you have a full backup.
+          Everything lives in one folder on the machine running Candle —{" "}
+          <code className="text-flame">data/</code>, holding the database and the
+          photos you send each other. Nothing is sent anywhere else. Copy that folder
+          and you have a full backup.
         </p>
         <form action={logoutAction} className="mt-4">
           <SubmitButton className="btn btn-ghost" pendingLabel="…">

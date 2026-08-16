@@ -9,6 +9,7 @@ import type {
   Memory,
   Mood,
   Note,
+  Photo,
   Todo,
 } from "./types";
 
@@ -60,6 +61,25 @@ export function unreadNotesFor(userId: number): number {
     .prepare("SELECT COUNT(*) AS n FROM notes WHERE author_id != ? AND read_at IS NULL")
     .get(userId) as { n: number };
   return row.n;
+}
+
+/** Photos for a set of notes, keyed by note id. */
+export function photosFor(noteIds: number[]): Map<number, Photo[]> {
+  if (noteIds.length === 0) return new Map();
+
+  const rows = db()
+    .prepare(
+      `SELECT * FROM photos
+       WHERE note_id IN (${noteIds.map(() => "?").join(",")})
+       ORDER BY id`,
+    )
+    .all(...noteIds) as Photo[];
+
+  const byNote = new Map<number, Photo[]>();
+  for (const photo of rows) {
+    byNote.set(photo.note_id, [...(byNote.get(photo.note_id) ?? []), photo]);
+  }
+  return byNote;
 }
 
 /* -------------------------------- moods --------------------------------- */

@@ -47,6 +47,15 @@ function migrate(db: Database.Database) {
       read_at    TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS photos (
+      id         INTEGER PRIMARY KEY,
+      note_id    INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+      file       TEXT NOT NULL,
+      mime       TEXT NOT NULL,
+      bytes      INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS moods (
       id         INTEGER PRIMARY KEY,
       user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -119,6 +128,7 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_moods_day    ON moods (day);
     CREATE INDEX IF NOT EXISTS idx_memories_day ON memories (day DESC);
     CREATE INDEX IF NOT EXISTS idx_habit_ticks  ON habit_ticks (habit_id, day);
+    CREATE INDEX IF NOT EXISTS idx_photos_note  ON photos (note_id);
   `);
 }
 
