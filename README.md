@@ -138,19 +138,31 @@ client-side API layer, no state management library. Data goes through
 and a scrypt-hashed passcode per person, with a short lockout after five bad
 guesses.
 
+Photos are the one thing that isn't in the database: they're written to
+`data/photos/` under random names, which is also why there's a single route
+handler — an `<img>` needs a URL, and that URL checks the session before it
+hands anything back. The folder is never served as static files.
+
 ```
 src/
   app/
     (app)/          the signed-in pages — home, question, notes, mood,
-                    lists, dates, memories, settings
-    login/  setup/   the two pages outside the session
+                    lists, habits, dates, memories, settings
+    api/photo/      the one route handler — serves a note's photo, behind
+                    the session
+    login/  setup/  the two pages outside the session
   components/       shared UI
   lib/
     db.ts           schema + migrations (runs on first boot)
     auth.ts         passcodes, sessions, requireSession()
     actions.ts      every mutation, as a server action
     queries.ts      every read
+    photos.ts       writing and reading the files in data/photos
+    habits.ts       hit rates and streaks
+    date.ts         "today" in your timezone, and day arithmetic
     questions.ts    the question bank
+    moods.ts        the mood list
+scripts/            install Candle as a launchd agent, and remove it again
 ```
 
 It expects exactly two people. That's the whole point.
